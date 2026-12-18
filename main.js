@@ -51,6 +51,7 @@ let inboxTimer = null;
 let lastInboxError = null;
 let isQuitting = false;
 let isConfirmingQuit = false;
+let isConfirmingRemoval = false;
 let activeToastCount = 0;
 let historySeq = 1;
 let menuResizeTimer = null;
@@ -623,7 +624,7 @@ function createTray() {
       {
         label: `ล้าง Toast บนจอ (${activeToastCount})`,
         enabled: activeToastCount > 0,
-        click: clearAllToasts
+        click: confirmClearToasts
       },
       { type: 'separator' },
       {
@@ -756,7 +757,42 @@ function markFlagCopied(historyId, flagText) {
   return true;
 }
 
-function clearAllToasts() {
+async function confirmRemoval({ title, message, detail, confirmButton }) {
+  if (isConfirmingRemoval || isConfirmingQuit || isQuitting) return false;
+  isConfirmingRemoval = true;
+
+  try {
+    const parent = menuWindow && !menuWindow.isDestroyed() && menuWindow.isVisible() ? menuWindow : null;
+    const options = {
+      type: 'warning',
+      buttons: ['ยกเลิก', confirmButton],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+      title,
+      message,
+      detail
+    };
+    const result = await (parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options));
+    return result.response === 1 && !isQuitting;
+  } catch (error) {
+    console.error('Could not confirm removal:', error.message);
+    return false;
+  } finally {
+    isConfirmingRemoval = false;
+  }
+}
+
+async function confirmClearToasts() {
+  if (!activeToastCount && !pendingToasts.length) return;
+  const confirmed = await confirmRemoval({
+    title: 'ยืนยันการล้าง Toast',
+    message: 'ต้องการล้าง Toast ทั้งหมดบนจอหรือไม่?',
+    detail: 'รายการ Flag ยังเปิดดูได้จากเมนูประวัติ',
+    confirmButton: 'ล้าง Toast'
+  });
+  if (!confirmed) return;
+
   pendingToasts.length = 0;
   if (!toastRendererReady || !toastWindow || toastWindow.isDestroyed()) return;
   toastWindow.webContents.send('toast:clear-all');
@@ -822,7 +858,7 @@ ipcMain.on('toast:send', (_event, payload) => {
 });
 
 ipcMain.on('toast:clear', () => {
-  clearAllToasts();
+  confirmClearToasts();
 });
 
 ipcMain.on('toast:count-report', (event, count) => {
@@ -859,27 +895,33 @@ ipcMain.handle('clipboard:write', (_event, text) => {
 });
 
 ipcMain.handle('history:clear', async () => {
-  const parent = menuWindow && !menuWindow.isDestroyed() ? menuWindow : undefined;
-  const res = await dialog.showMessageBox(parent, {
-    type: 'warning',
-    buttons: ['ยกเลิก', 'ล้างประวัติทั้งหมด'],
-    defaultId: 0,
-    cancelId: 0,
-    noLink: true,
+  if (!history.length) return false;
+  const ids = new Set(history.map((item) => item.id));
+  const confirmed = await confirmRemoval({
     title: 'ยืนยันการล้างประวัติ',
     message: 'ต้องการล้างประวัติ Alert ทั้งหมดหรือไม่?',
-    detail: `ประวัติในเมนู ${history.length} รายการจะถูกลบ ไฟล์ log ของ Flag ที่บันทึกไว้จะยังอยู่`
+    detail: `ประวัติในเมนู ${ids.size} รายการจะถูกลบ ไฟล์ log ของ Flag ที่บันทึกไว้จะยังอยู่`,
+    confirmButton: 'ล้างประวัติทั้งหมด'
   });
-  if (res.response === 1) {
-    history = [];
-    saveHistory();
-    broadcastState();
-    return true;
-  }
-  return false;
+  if (!confirmed) return false;
+
+  history = history.filter((item) => !ids.has(item.id));
+  saveHistory();
+  broadcastState();
+  return true;
 });
 
-ipcMain.on('history:delete-item', (_event, historyId) => {
+ipcMain.on('history:delete-item', async (_event, historyId) => {
+  const item = history.find((entry) => entry.id === historyId);
+  if (!item) return;
+  const confirmed = await confirmRemoval({
+    title: 'ยืนยันการลบรายการ',
+    message: 'ต้องการลบรายการนี้จากประวัติหรือไม่?',
+    detail: item.title,
+    confirmButton: 'ลบรายการ'
+  });
+  if (!confirmed) return;
+
   history = history.filter((item) => item.id !== historyId);
   saveHistory();
   broadcastState();

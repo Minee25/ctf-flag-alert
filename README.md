@@ -38,7 +38,7 @@ npm start
 
 ```powershell
 Import-Module .\FlagToast.psm1 -Force
-Send-FlagToast -Category 'General Skills' -Title 'Toast Demo 01' -Flag 'FLAG{ctf_toast_demo_01}' -Duration 8000
+Send-FlagToast -Category 'General Skills' -Title 'Toast Demo 01' -Flag 'FLAG{ctf_toast_demo_01}'
 ```
 
 โหลดโมดูลครั้งเดียวต่อเซสชัน PowerShell แล้วเรียก `Send-FlagToast` ได้ตามต้องการ เปลี่ยน `-Category`, `-Title` และ `-Flag` ตามโจทย์ ตัวอย่างใช้ Flag สมมติของแอป
@@ -48,7 +48,7 @@ Send-FlagToast -Category 'General Skills' -Title 'Toast Demo 01' -Flag 'FLAG{ctf
 | `-Flag` | ข้อความ Flag ที่ต้องการส่ง จำเป็นต้องระบุ |
 | `-Title` | ชื่อโจทย์ ค่าเริ่มต้นคือ `Untitled Challenge` |
 | `-Category` | ชื่อหมวด ค่าเริ่มต้นคือ `General Skills` |
-| `-Duration` | เวลาที่แสดง หน่วยมิลลิวินาที ใช้ `0` เพื่อให้ค้างไว้ หรือละไว้เพื่อใช้ค่าจากแอป |
+| `-Duration` | เวลาที่แสดง หน่วยมิลลิวินาที ใช้ `0` เพื่อให้ค้างไว้ หรือละไว้เพื่อใช้ค่า **ปิดอัตโนมัติเมื่อแสดง Toast** ในแอป |
 
 แอปสามารถรับคิวได้ขณะซ่อนอยู่ในถาดระบบ ถ้าปิดแอปไว้ คำสั่งจะเก็บข้อความไว้แสดงเมื่อเปิดแอปใหม่ เมื่อส่งเข้าคิวสำเร็จ PowerShell จะกลับมาที่พรอมต์
 

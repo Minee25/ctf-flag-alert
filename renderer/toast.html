@@ -362,49 +362,11 @@
     <div id="toastList" class="toast-list"></div>
   </div>
 
+  <script src="toast-category.js"></script>
   <script>
     (() => {
       const TOAST_GAP = 10;
       const MAX_VISIBLE = 5;
-
-      const CATEGORIES = {
-        'General Skills': {
-          bg: 'rgba(92, 240, 184, 0.11)',
-          border: 'rgba(92, 240, 184, 0.30)',
-          dot: '#5cf0b8',
-          text: '#6ef7c0'
-        },
-        'Web Exploitation': {
-          bg: 'rgba(56, 189, 248, 0.11)',
-          border: 'rgba(56, 189, 248, 0.30)',
-          dot: '#38bdf8',
-          text: '#7dd3fc'
-        },
-        'Cryptography': {
-          bg: 'rgba(167, 139, 250, 0.12)',
-          border: 'rgba(167, 139, 250, 0.32)',
-          dot: '#a78bfa',
-          text: '#c4b5fd'
-        },
-        'Binary Exploitation': {
-          bg: 'rgba(251, 113, 133, 0.11)',
-          border: 'rgba(251, 113, 133, 0.30)',
-          dot: '#fb7185',
-          text: '#fda4af'
-        },
-        'Forensics': {
-          bg: 'rgba(251, 191, 36, 0.11)',
-          border: 'rgba(251, 191, 36, 0.30)',
-          dot: '#fbbf24',
-          text: '#fcd34d'
-        },
-        'Reverse Engineering': {
-          bg: 'rgba(52, 211, 153, 0.11)',
-          border: 'rgba(52, 211, 153, 0.30)',
-          dot: '#34d399',
-          text: '#6ee7b7'
-        }
-      };
 
       const ICON_CLOSE = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
       const ICON_COPY = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
@@ -448,13 +410,9 @@
       }
 
       function createToastElement(toast) {
-        const theme = CATEGORIES[toast.category] || CATEGORIES['General Skills'];
         const el = document.createElement('div');
         el.className = 'ctf-toast is-entering';
-        el.style.setProperty('--pill-bg', theme.bg);
-        el.style.setProperty('--pill-border', theme.border);
-        el.style.setProperty('--pill-dot', theme.dot);
-        el.style.setProperty('--pill-text', theme.text);
+        applyToastCategory(el, toast.category);
         el.style.setProperty('--enter-y', isTopAnchor() ? '-18px' : '18px');
         el.style.setProperty('--leave-x', settings.pos.includes('left') ? '-28px' : '28px');
 
@@ -743,7 +701,7 @@
         layoutToasts();
       }
 
-      btnClearAllPill.addEventListener('click', clearAllToasts);
+      btnClearAllPill.addEventListener('click', () => window.ctfToastAPI.clearAllToasts());
 
       window.ctfToastAPI.onToastShow(showFlagToast);
       window.ctfToastAPI.onToastClearAll(clearAllToasts);

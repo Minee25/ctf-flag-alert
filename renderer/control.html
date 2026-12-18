@@ -738,19 +738,31 @@
     }
 
     .h-card {
-      padding: 10px;
-      border-radius: 12px;
-      background: rgba(6, 11, 20, 0.65);
-      border: 1px solid rgba(118, 162, 212, 0.18);
+      position: relative;
+      overflow: hidden;
+      padding: 12px 12px 10px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #101d33, #0b1424);
+      border: 1px solid rgba(118, 162, 212, 0.24);
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      flex-shrink: 0;
+      gap: 8px;
       transition: border-color 0.15s ease;
     }
 
+    .h-card::after {
+      content: '';
+      position: absolute;
+      inset: auto 0 0;
+      height: 3px;
+      background: linear-gradient(90deg, #5ef2be, #38cfff);
+      pointer-events: none;
+    }
+
     .h-card.is-copied {
-      border-color: rgba(52, 211, 153, 0.35);
-      background: rgba(8, 22, 28, 0.58);
+      border-color: rgba(52, 211, 153, 0.45);
+      background: linear-gradient(180deg, #0f2031, #091522);
     }
 
     .h-top {
@@ -761,9 +773,29 @@
     }
 
     .h-cat {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      padding: 3px 9px;
+      border: 1px solid var(--pill-border);
+      border-radius: 999px;
+      background: var(--pill-bg);
+      color: var(--pill-text);
       font-size: 10.5px;
-      font-weight: 600;
-      color: #93c5fd;
+      font-weight: 700;
+    }
+
+    .h-cat::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      background: var(--pill-dot);
+    }
+
+    .h-cat span {
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -794,13 +826,12 @@
 
     .h-title-row {
       display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 8px;
+      align-items: center;
+      gap: 4px;
     }
 
     .h-title {
-      font-size: 13px;
+      font-size: 14px;
       font-weight: 700;
       color: #f8fafc;
       white-space: nowrap;
@@ -809,28 +840,38 @@
     }
 
     .h-time {
+      margin-left: auto;
       font-family: var(--font-mono);
       font-size: 10px;
       color: #7c94b2;
       flex-shrink: 0;
     }
 
+    .h-flag-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 4px 4px 9px;
+      background: #060b14;
+      border: 1px solid rgba(98, 138, 185, 0.2);
+      border-radius: 9px;
+    }
+
     .h-flag {
+      flex: 1;
+      min-width: 0;
       font-family: var(--font-mono);
       font-size: 11.5px;
+      font-weight: 600;
       color: #e2e8f0;
-      background: rgba(13, 24, 43, 0.85);
-      border: 1px solid rgba(98, 138, 185, 0.18);
-      border-radius: 7px;
-      padding: 5px 8px;
-      word-break: break-all;
+      overflow-wrap: anywhere;
       user-select: all;
     }
 
     .h-btns {
       display: flex;
+      justify-content: flex-end;
       gap: 5px;
-      margin-top: 2px;
     }
 
     .h-btn {
@@ -855,11 +896,28 @@
     }
 
     .h-btn.copy {
-      flex: 1;
+      flex-shrink: 0;
+      min-height: 28px;
       background: linear-gradient(135deg, #6ef7c0 0%, #4bd0ff 100%);
       color: #05131c;
       border: 0;
       font-weight: 700;
+    }
+
+    .h-btn.copy:hover {
+      filter: brightness(1.08);
+    }
+
+    .h-copy-title {
+      flex-shrink: 0;
+      border: 0;
+      background: transparent;
+      color: #91a7c2;
+      padding: 5px;
+    }
+
+    .h-copy-title.is-copied {
+      color: #6ef7c0;
     }
 
     .h-btn.copy.done {
@@ -1052,6 +1110,7 @@
     </aside>
   </div>
 
+  <script src="toast-category.js"></script>
   <script>
     (() => {
       const SAMPLE_POOL = Array.from({ length: 6 }, (_, index) => {
@@ -1062,7 +1121,9 @@
           flag: `FLAG{ctf_toast_demo_${number}}`
         };
       });
-      const COMMAND_EXAMPLE = "Send-FlagToast -Category 'General Skills' -Title 'Toast Demo 01' -Flag 'FLAG{ctf_toast_demo_01}' -Duration 8000";
+      const COMMAND_EXAMPLE = "Send-FlagToast -Category 'General Skills' -Title 'Toast Demo 01' -Flag 'FLAG{ctf_toast_demo_01}'";
+      const HISTORY_COPY_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+      const HISTORY_CHECK_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
 
       let poolIndex = 0;
       let copyFeedbackTimer = null;
@@ -1208,13 +1269,17 @@
         filtered.forEach((item) => {
           const card = document.createElement('div');
           card.className = `h-card${item.copiedFlag ? ' is-copied' : ''}`;
+          applyToastCategory(card, item.category);
 
           const top = document.createElement('div');
           top.className = 'h-top';
 
           const cat = document.createElement('span');
           cat.className = 'h-cat';
-          cat.textContent = item.category;
+          cat.title = item.category;
+          const catLabel = document.createElement('span');
+          catLabel.textContent = item.category;
+          cat.append(catLabel);
 
           const status = document.createElement('span');
           status.className = `h-status ${item.copiedFlag ? 'copied' : 'pending'}`;
@@ -1234,8 +1299,28 @@
           time.className = 'h-time';
           time.textContent = formatTime(item.createdAt);
 
-          titleRow.append(title, time);
+          const copyTitleBtn = document.createElement('button');
+          copyTitleBtn.type = 'button';
+          copyTitleBtn.className = 'h-btn h-copy-title';
+          copyTitleBtn.title = 'คัดลอกชื่อโจทย์';
+          copyTitleBtn.setAttribute('aria-label', copyTitleBtn.title);
+          copyTitleBtn.innerHTML = HISTORY_COPY_ICON;
+          let titleFeedbackTimer;
+          copyTitleBtn.addEventListener('click', async () => {
+            await window.ctfToastAPI.copyText(item.title);
+            clearTimeout(titleFeedbackTimer);
+            copyTitleBtn.classList.add('is-copied');
+            copyTitleBtn.innerHTML = HISTORY_CHECK_ICON;
+            titleFeedbackTimer = setTimeout(() => {
+              copyTitleBtn.classList.remove('is-copied');
+              copyTitleBtn.innerHTML = HISTORY_COPY_ICON;
+            }, 900);
+          });
 
+          titleRow.append(title, copyTitleBtn, time);
+
+          const flagBar = document.createElement('div');
+          flagBar.className = 'h-flag-bar';
           const flag = document.createElement('code');
           flag.className = 'h-flag';
           flag.textContent = item.flag;
@@ -1246,7 +1331,8 @@
           const copyBtn = document.createElement('button');
           copyBtn.type = 'button';
           copyBtn.className = `h-btn copy${item.copiedFlag ? ' done' : ''}`;
-          copyBtn.textContent = item.copiedFlag ? '✓ Copy แล้ว (คัดลอกอีก)' : 'Copy Flag';
+          copyBtn.innerHTML = item.copiedFlag ? `${HISTORY_CHECK_ICON} Copied` : `${HISTORY_COPY_ICON} Copy`;
+          copyBtn.setAttribute('aria-label', item.copiedFlag ? 'คัดลอก Flag อีกครั้ง' : 'คัดลอก Flag');
           copyBtn.addEventListener('click', () => {
             window.ctfToastAPI.copyFlag(item.id, item.flag);
           });
@@ -1269,8 +1355,9 @@
             window.ctfToastAPI.deleteHistoryItem(item.id);
           });
 
-          btns.append(copyBtn, reshowBtn, delBtn);
-          card.append(top, titleRow, flag, btns);
+          flagBar.append(flag, copyBtn);
+          btns.append(reshowBtn, delBtn);
+          card.append(top, titleRow, flagBar, btns);
           historyList.appendChild(card);
         });
       }
