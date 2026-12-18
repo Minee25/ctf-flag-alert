@@ -43,17 +43,18 @@ Send-FlagToast -Category 'General Skills' -Title 'Toast Demo 01' -Flag 'FLAG{ctf
 
 ## ภาพตัวอย่าง
 
-**แถบเมนูแบบพับที่แนบขอบบน**
+**แถบเมนูแนบขอบบนและประวัติ Flag**
 
-![แถบ CTF Flag Alert แนบขอบบนและแสดงจำนวน Flag ที่ยังไม่ได้คัดลอก](docs/images/docked-menu.png)
-
-**เมนูประวัติ Flag**
-
-![ประวัติ Flag พร้อมตัวกรอง ปุ่มคัดลอก และปุ่มแสดง Toast ซ้ำ](docs/images/flag-history.png)
+<p align="center">
+  <a href="docs/images/docked-menu.png"><img src="docs/images/docked-menu.png" width="48%" alt="แถบ CTF Flag Alert แนบขอบบนพร้อมจำนวน Flag ที่ยังไม่ได้คัดลอก"></a>
+  <a href="docs/images/flag-history.png"><img src="docs/images/flag-history.png" width="48%" alt="ประวัติ Flag พร้อมตัวกรอง ปุ่มคัดลอก และปุ่มแสดง Toast ซ้ำ"></a>
+</p>
 
 **หน้าตั้งค่าและ Toast แบบเรียงซ้อน**
 
-![หน้าตั้งค่า CTF Flag Alert พร้อม Toast สามรายการและปุ่ม Copy ที่มุมล่างขวา](docs/images/toast-stack.png)
+<p align="center">
+  <a href="docs/images/toast-stack.png"><img src="docs/images/toast-stack.png" width="48%" alt="หน้าตั้งค่า CTF Flag Alert พร้อม Toast สามรายการที่มุมล่างขวา"></a>
+</p>
 
 ## ตำแหน่งข้อมูลบนเครื่อง
 
