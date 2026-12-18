@@ -6,14 +6,13 @@ const { productName: APP_NAME } = require('./package.json');
 
 app.setName(APP_NAME);
 const DATA_DIR = path.join(__dirname, 'data');
-const LEGACY_DATA_DIR = path.join(app.getPath('appData'), 'ctf-toast-electron');
+const PROFILE_DIR = path.join(DATA_DIR, 'electron-profile');
 const SETTINGS_FILE = path.join(DATA_DIR, 'ctf-toast-settings-v3.json');
 const HISTORY_FILE = path.join(DATA_DIR, 'ctf-toast-history.json');
 const FLAG_LOG_FILE = path.join(DATA_DIR, 'ctf-toast-flags.jsonl');
 const INBOX_DIR = path.join(DATA_DIR, 'inbox');
 const PROCESSED_DIR = path.join(DATA_DIR, 'processed');
 const REJECTED_DIR = path.join(DATA_DIR, 'rejected');
-const MIGRATION_MARKER = path.join(DATA_DIR, '.appdata-migrated');
 const MAX_HISTORY = 200;
 const DEMO_FLAG_PATTERN = /^FLAG\{ctf_toast_demo_0[1-6]\}$/;
 
@@ -57,49 +56,16 @@ let historySeq = 1;
 let menuResizeTimer = null;
 let dragSession = null;
 
-function copyLegacyFile(source, destination) {
+function configureDataDirectory() {
   try {
-    fs.copyFileSync(source, destination, fs.constants.COPYFILE_EXCL);
+    fs.mkdirSync(PROFILE_DIR, { recursive: true });
+    app.setPath('userData', PROFILE_DIR);
+    app.setPath('sessionData', PROFILE_DIR);
+    return true;
   } catch (error) {
-    if (error.code !== 'ENOENT' && error.code !== 'EEXIST') throw error;
+    dialog.showErrorBox('เปิดโฟลเดอร์ข้อมูลไม่ได้', `${DATA_DIR}\n${error.message}`);
+    return false;
   }
-}
-
-function copyLegacyToastSettings() {
-  if (fs.existsSync(SETTINGS_FILE)) return;
-
-  const source = path.join(LEGACY_DATA_DIR, path.basename(SETTINGS_FILE));
-  let saved;
-  try {
-    saved = JSON.parse(fs.readFileSync(source, 'utf8'));
-  } catch (error) {
-    if (error.code === 'ENOENT' || error instanceof SyntaxError) return;
-    throw error;
-  }
-  if (!saved || typeof saved !== 'object') return;
-
-  const { mode, pos, duration, copiedDuration } = saved;
-  fs.writeFileSync(SETTINGS_FILE, JSON.stringify({ mode, pos, duration, copiedDuration }, null, 2), 'utf8');
-}
-
-function prepareDataDirectory() {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  if (fs.existsSync(MIGRATION_MARKER)) return;
-
-  copyLegacyToastSettings();
-  for (const destination of [HISTORY_FILE, FLAG_LOG_FILE]) {
-    copyLegacyFile(path.join(LEGACY_DATA_DIR, path.basename(destination)), destination);
-  }
-  for (const destination of [PROCESSED_DIR, REJECTED_DIR, INBOX_DIR]) {
-    const source = path.join(LEGACY_DATA_DIR, path.basename(destination));
-    if (!fs.existsSync(source)) continue;
-    fs.mkdirSync(destination, { recursive: true });
-    for (const entry of fs.readdirSync(source, { withFileTypes: true })) {
-      if (!entry.isFile() || !entry.name.endsWith('.json')) continue;
-      copyLegacyFile(path.join(source, entry.name), path.join(destination, entry.name));
-    }
-  }
-  fs.writeFileSync(MIGRATION_MARKER, '');
 }
 
 function loadSettings() {
@@ -1042,8 +1008,9 @@ ipcMain.on('app:request-quit', () => {
   confirmAndQuit();
 });
 
-const gotLock = app.requestSingleInstanceLock();
-if (!gotLock) {
+if (!configureDataDirectory()) {
+  app.exit(1);
+} else if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => {
@@ -1051,14 +1018,6 @@ if (!gotLock) {
   });
 
   app.whenReady().then(() => {
-    try {
-      prepareDataDirectory();
-    } catch (error) {
-      dialog.showErrorBox('เปิดโฟลเดอร์ข้อมูลไม่ได้', `${DATA_DIR}\n${error.message}`);
-      isQuitting = true;
-      app.quit();
-      return;
-    }
     loadSettings();
     loadHistory();
     ensureAnchor();
