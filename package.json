@@ -17,5 +17,8 @@
   "license": "MIT",
   "devDependencies": {
     "electron": "^38.8.6"
+  },
+  "allowScripts": {
+    "electron@38.8.6": true
   }
 }
