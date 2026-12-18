@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CTF Flag Alert — Desktop Overlay</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --font-ui: 'Noto Sans Thai', 'Inter', system-ui, -apple-system, sans-serif;
+      --font-en: 'Inter', 'Noto Sans Thai', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      --toast-width: min(430px, calc(100vw - 24px));
+      --toast-gap: 10px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: transparent !important;
+      font-family: var(--font-ui);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    .toast-region {
+      position: fixed;
+      z-index: 800;
+      left: 8px;
+      right: 8px;
+      width: calc(100vw - 16px);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .pos-bottom-right { bottom: 8px; align-items: flex-end; }
+    .pos-top-right    { top: 8px; align-items: flex-end; }
+    .pos-bottom-left  { bottom: 8px; align-items: flex-start; }
+    .pos-top-left     { top: 8px; align-items: flex-start; }
+
+    .clear-bar {
+      display: flex;
+      width: 100%;
+      pointer-events: none;
+    }
+
+    .pos-bottom-right .clear-bar,
+    .pos-top-right .clear-bar {
+      justify-content: flex-end;
+    }
+
+    .pos-bottom-left .clear-bar,
+    .pos-top-left .clear-bar {
+      justify-content: flex-start;
+    }
+
+    .clear-bar.hidden {
+      display: none;
+    }
+
+    .clear-pill {
+      pointer-events: auto;
+      font-family: var(--font-ui);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #e2e8f0;
+      background: rgba(13, 24, 43, 0.92);
+      border: 1px solid rgba(118, 162, 212, 0.32);
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .clear-pill:hover {
+      border-color: rgba(92, 240, 184, 0.55);
+      color: #6ef7c0;
+    }
+
+    .toast-list {
+      position: relative;
+      width: 100%;
+      pointer-events: none;
+      transition: height 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .ctf-toast {
+      pointer-events: auto;
+      position: absolute;
+      left: 0;
+      right: 0;
+      width: 100%;
+      font-family: var(--font-en);
+      background: linear-gradient(180deg, #101d33 0%, #0b1424 100%);
+      border: 1px solid rgba(118, 162, 212, 0.24);
+      border-radius: 16px;
+      padding: 16px 18px 19px;
+      overflow: hidden;
+      will-change: transform, opacity;
+      transition:
+        transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.24s ease,
+        border-color 0.2s ease;
+    }
+
+    .ctf-toast:hover {
+      border-color: rgba(130, 180, 232, 0.42);
+    }
+
+    .ctf-toast.is-flag-copied {
+      border-color: rgba(52, 211, 153, 0.45);
+      background: linear-gradient(180deg, #0f2031 0%, #091522 100%);
+    }
+
+    .ctf-toast.is-entering {
+      opacity: 0 !important;
+      transform: translate3d(0, var(--enter-y, 20px), 0) scale(0.95) !important;
+    }
+
+    .ctf-toast.is-leaving {
+      opacity: 0 !important;
+      transform: translate3d(var(--leave-x, 28px), 0, 0) scale(0.94) !important;
+      pointer-events: none;
+    }
+
+    /* Row 1: Category Pill + Copied Badge + Close X */
+    .toast-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .toast-top-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .copied-status-pill {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(52, 211, 153, 0.16);
+      border: 1px solid rgba(52, 211, 153, 0.42);
+      color: #6ee7b7;
+      white-space: nowrap;
+    }
+
+    .ctf-toast.is-flag-copied .copied-status-pill {
+      display: inline-flex;
+    }
+
+    .cat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.25;
+      background: var(--pill-bg);
+      border: 1px solid var(--pill-border);
+      color: var(--pill-text);
+    }
+
+    .cat-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--pill-dot);
+      box-shadow: 0 0 8px var(--pill-dot);
+      flex-shrink: 0;
+    }
+
+    .close-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      border: 0;
+      background: transparent;
+      color: #8fa3bf;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 0.14s ease, color 0.14s ease;
+    }
+
+    .close-btn:hover {
+      background: rgba(255, 255, 255, 0.09);
+      color: #f8fafc;
+    }
+
+    /* Row 2: Title + Inline Copy-Name Icon */
+    .title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      min-width: 0;
+    }
+
+    .toast-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      color: #f8fafc;
+      letter-spacing: -0.015em;
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .copy-name-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      border: 0;
+      background: transparent;
+      color: #7e95b3;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: color 0.14s ease, background-color 0.14s ease;
+    }
+
+    .copy-name-btn:hover {
+      color: #e2e8f0;
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .copy-name-btn.is-copied {
+      color: #5cf0b8;
+    }
+
+    /* Row 3: Recessed Flag Bar + Gradient Copy Button */
+    .flag-bar {
+      background: #060b14;
+      border: 1px solid rgba(98, 138, 185, 0.2);
+      border-radius: 10px;
+      padding: 6px 6px 6px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: border-color 0.15s ease;
+    }
+
+    .flag-bar:hover {
+      border-color: rgba(92, 240, 184, 0.35);
+    }
+
+    .flag-code {
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      font-weight: 500;
+      color: #e6f0fb;
+      white-space: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      flex: 1;
+      min-width: 0;
+      user-select: all;
+      cursor: pointer;
+    }
+
+    .flag-code::-webkit-scrollbar {
+      display: none;
+    }
+
+    .copy-flag-btn {
+      background: linear-gradient(135deg, #6ef7c0 0%, #4bd0ff 100%);
+      color: #05131c;
+      font-family: var(--font-en);
+      font-weight: 700;
+      font-size: 13px;
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(75, 208, 255, 0.2);
+      transition: filter 0.14s ease, transform 0.1s ease, box-shadow 0.2s ease, background 0.2s ease;
+    }
+
+    .copy-flag-btn:hover {
+      filter: brightness(1.06);
+    }
+
+    .copy-flag-btn:active {
+      transform: scale(0.96);
+    }
+
+    .copy-flag-btn.is-copied {
+      background: linear-gradient(135deg, rgba(52, 211, 153, 0.22) 0%, rgba(16, 185, 129, 0.22) 100%);
+      color: #6ee7b7;
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      box-shadow: 0 0 14px rgba(52, 211, 153, 0.2);
+    }
+
+    .copy-flag-btn.is-copied.is-pulse {
+      box-shadow: 0 0 22px rgba(92, 240, 184, 0.55);
+    }
+
+    /* Ultra-thin Bottom Accent / Timer Bar */
+    .timer-track {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+    }
+
+    .timer-fill {
+      height: 100%;
+      width: 100%;
+      transform-origin: left center;
+      background: linear-gradient(90deg, #5ef2be, #38cfff);
+      will-change: transform;
+    }
+  </style>
+</head>
+<body>
+  <div id="toastRegion" class="toast-region pos-bottom-right" aria-live="polite">
+    <div id="clearBar" class="clear-bar hidden">
+      <button id="btnClearAllPill" type="button" class="clear-pill">
+        <span id="clearPillText">ล้างทั้งหมด (0)</span>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <div id="toastList" class="toast-list"></div>
+  </div>
+
+  <script>
+    (() => {
+      const TOAST_GAP = 10;
+      const MAX_VISIBLE = 5;
+
+      const CATEGORIES = {
+        'General Skills': {
+          bg: 'rgba(92, 240, 184, 0.11)',
+          border: 'rgba(92, 240, 184, 0.30)',
+          dot: '#5cf0b8',
+          text: '#6ef7c0'
+        },
+        'Web Exploitation': {
+          bg: 'rgba(56, 189, 248, 0.11)',
+          border: 'rgba(56, 189, 248, 0.30)',
+          dot: '#38bdf8',
+          text: '#7dd3fc'
+        },
+        'Cryptography': {
+          bg: 'rgba(167, 139, 250, 0.12)',
+          border: 'rgba(167, 139, 250, 0.32)',
+          dot: '#a78bfa',
+          text: '#c4b5fd'
+        },
+        'Binary Exploitation': {
+          bg: 'rgba(251, 113, 133, 0.11)',
+          border: 'rgba(251, 113, 133, 0.30)',
+          dot: '#fb7185',
+          text: '#fda4af'
+        },
+        'Forensics': {
+          bg: 'rgba(251, 191, 36, 0.11)',
+          border: 'rgba(251, 191, 36, 0.30)',
+          dot: '#fbbf24',
+          text: '#fcd34d'
+        },
+        'Reverse Engineering': {
+          bg: 'rgba(52, 211, 153, 0.11)',
+          border: 'rgba(52, 211, 153, 0.30)',
+          dot: '#34d399',
+          text: '#6ee7b7'
+        }
+      };
+
+      const ICON_CLOSE = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+      const ICON_COPY = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
+      const ICON_CHECK = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+
+      const toastRegion = document.getElementById('toastRegion');
+      const toastList = document.getElementById('toastList');
+      const clearBar = document.getElementById('clearBar');
+      const clearPillText = document.getElementById('clearPillText');
+      const btnClearAllPill = document.getElementById('btnClearAllPill');
+
+      let settings = {
+        mode: 'stack',
+        pos: 'pos-bottom-right',
+        duration: 0,
+        copiedDuration: 3000
+      };
+
+      let toasts = [];
+      let nextId = 1;
+      let isRegionHovered = false;
+      let rafId = null;
+      let lastTick = 0;
+
+      toastRegion.addEventListener('mouseenter', () => {
+        if (!isRegionHovered) {
+          isRegionHovered = true;
+          layoutToasts();
+        }
+      });
+
+      toastRegion.addEventListener('mouseleave', () => {
+        if (isRegionHovered) {
+          isRegionHovered = false;
+          layoutToasts();
+        }
+      });
+
+      function isTopAnchor() {
+        return settings.pos.startsWith('pos-top');
+      }
+
+      function createToastElement(toast) {
+        const theme = CATEGORIES[toast.category] || CATEGORIES['General Skills'];
+        const el = document.createElement('div');
+        el.className = 'ctf-toast is-entering';
+        el.style.setProperty('--pill-bg', theme.bg);
+        el.style.setProperty('--pill-border', theme.border);
+        el.style.setProperty('--pill-dot', theme.dot);
+        el.style.setProperty('--pill-text', theme.text);
+        el.style.setProperty('--enter-y', isTopAnchor() ? '-18px' : '18px');
+        el.style.setProperty('--leave-x', settings.pos.includes('left') ? '-28px' : '28px');
+
+        const top = document.createElement('div');
+        top.className = 'toast-top';
+
+        const topLeft = document.createElement('div');
+        topLeft.className = 'toast-top-left';
+
+        const catPill = document.createElement('span');
+        catPill.className = 'cat-pill';
+        const dot = document.createElement('span');
+        dot.className = 'cat-dot';
+        const catText = document.createElement('span');
+        catText.textContent = toast.category;
+        catPill.append(dot, catText);
+
+        const copiedStatusPill = document.createElement('span');
+        copiedStatusPill.className = 'copied-status-pill';
+        copiedStatusPill.innerHTML = `${ICON_CHECK}<span>Copy แล้ว</span>`;
+
+        topLeft.append(catPill, copiedStatusPill);
+
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'close-btn';
+        closeBtn.setAttribute('aria-label', 'Close toast');
+        closeBtn.innerHTML = ICON_CLOSE;
+        closeBtn.addEventListener('click', () => dismissToast(toast.id));
+
+        top.append(topLeft, closeBtn);
+
+        const titleRow = document.createElement('div');
+        titleRow.className = 'title-row';
+
+        const titleEl = document.createElement('h3');
+        titleEl.className = 'toast-title';
+        titleEl.textContent = toast.title;
+        titleEl.title = toast.title;
+
+        const copyNameBtn = document.createElement('button');
+        copyNameBtn.type = 'button';
+        copyNameBtn.className = 'copy-name-btn';
+        copyNameBtn.title = 'คัดลอกชื่อโจทย์';
+        copyNameBtn.setAttribute('aria-label', 'คัดลอกชื่อโจทย์');
+        copyNameBtn.innerHTML = ICON_COPY;
+        copyNameBtn.addEventListener('click', () => {
+          window.ctfToastAPI.copyText(toast.title).then(() => {
+            copyNameBtn.classList.add('is-copied');
+            copyNameBtn.innerHTML = ICON_CHECK;
+            clearTimeout(toast.nameTimer);
+            toast.nameTimer = setTimeout(() => {
+              copyNameBtn.classList.remove('is-copied');
+              copyNameBtn.innerHTML = ICON_COPY;
+            }, 1400);
+          });
+        });
+
+        titleRow.append(titleEl, copyNameBtn);
+
+        const flagBar = document.createElement('div');
+        flagBar.className = 'flag-bar';
+
+        const flagCode = document.createElement('code');
+        flagCode.className = 'flag-code';
+        flagCode.textContent = toast.flag;
+        flagCode.title = 'คลิกเพื่อคัดลอก Flag';
+
+        const copyFlagBtn = document.createElement('button');
+        copyFlagBtn.type = 'button';
+        copyFlagBtn.className = 'copy-flag-btn';
+        copyFlagBtn.innerHTML = `${ICON_COPY}<span>Copy</span>`;
+
+        const handleFlagCopy = () => {
+          window.ctfToastAPI.copyFlag(toast.historyId, toast.flag);
+        };
+
+        flagCode.addEventListener('click', handleFlagCopy);
+        copyFlagBtn.addEventListener('click', handleFlagCopy);
+        flagBar.append(flagCode, copyFlagBtn);
+
+        const track = document.createElement('div');
+        track.className = 'timer-track';
+        const fill = document.createElement('div');
+        fill.className = 'timer-fill';
+        fill.style.transform = 'scaleX(1)';
+        track.appendChild(fill);
+
+        el.append(top, titleRow, flagBar, track);
+        return el;
+      }
+
+      function renderCopiedFlag(toast, pulse = false) {
+        toast.el.classList.add('is-flag-copied');
+        const button = toast.el.querySelector('.copy-flag-btn');
+        button.classList.add('is-copied');
+        button.innerHTML = `${ICON_CHECK}<span>Copied</span>`;
+        if (pulse) {
+          button.classList.add('is-pulse');
+          clearTimeout(toast.pulseTimer);
+          toast.pulseTimer = setTimeout(() => button.classList.remove('is-pulse'), 900);
+        }
+      }
+
+      function showFlagToast({ historyId = null, category = 'General Skills', title, flag, duration, copiedFlag = false }) {
+        const effectiveDuration = typeof duration === 'number' ? duration : settings.duration;
+        const toast = {
+          id: nextId++,
+          historyId,
+          category,
+          title,
+          flag,
+          copiedFlag: Boolean(copiedFlag),
+          duration: effectiveDuration,
+          remaining: effectiveDuration,
+          copiedDeadline: null,
+          leaving: false,
+          el: null
+        };
+        toast.el = createToastElement(toast);
+        if (toast.copiedFlag) renderCopiedFlag(toast);
+        toasts.unshift(toast);
+        toastList.prepend(toast.el);
+
+        // Report the bounds immediately so the main process can show a hidden overlay.
+        layoutToasts();
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => toast.el.classList.remove('is-entering'));
+        });
+
+        ensureTimerLoop();
+      }
+
+      function dismissToast(id) {
+        const t = toasts.find((item) => item.id === id);
+        if (!t || t.leaving) return;
+        t.leaving = true;
+        t.el.classList.add('is-leaving');
+        setTimeout(() => {
+          t.el.remove();
+          toasts = toasts.filter((item) => item.id !== id);
+          layoutToasts();
+        }, 250);
+      }
+
+      function clearAllToasts() {
+        [...toasts].forEach((t, i) => {
+          if (t.leaving) return;
+          setTimeout(() => dismissToast(t.id), i * 35);
+        });
+      }
+
+      function layoutToasts() {
+        const active = toasts.filter((t) => !t.leaving);
+        const visible = active.slice(0, MAX_VISIBLE);
+        const topAnchor = isTopAnchor();
+        const useDeck = settings.mode === 'deck' && !isRegionHovered;
+
+        window.ctfToastAPI.reportActiveCount(active.length);
+
+        if (active.length === 0) {
+          isRegionHovered = false;
+        }
+
+        if (active.length >= 2) {
+          clearBar.classList.remove('hidden');
+          clearPillText.textContent = `ล้างทั้งหมด (${active.length})`;
+        } else {
+          clearBar.classList.add('hidden');
+        }
+
+        if (topAnchor) {
+          toastRegion.append(toastList, clearBar);
+        } else {
+          toastRegion.append(clearBar, toastList);
+        }
+
+        active.slice(MAX_VISIBLE).forEach((t) => {
+          t.el.style.opacity = '0';
+          t.el.style.pointerEvents = 'none';
+        });
+
+        let offsetY = 0;
+        let frontHeight = 0;
+
+        visible.forEach((t, idx) => {
+          const h = t.el.offsetHeight || 138;
+          if (idx === 0) frontHeight = h;
+
+          t.el.style.zIndex = String(100 - idx);
+          t.el.style.pointerEvents = 'auto';
+
+          if (useDeck) {
+            const scale = Math.max(0.86, 1 - idx * 0.045);
+            const shift = idx * 12;
+            t.el.style.opacity = String(Math.max(0.45, 1 - idx * 0.22));
+            if (topAnchor) {
+              t.el.style.top = '0px';
+              t.el.style.bottom = 'auto';
+              t.el.style.transformOrigin = 'top center';
+              t.el.style.transform = `translate3d(0, ${shift}px, 0) scale(${scale})`;
+            } else {
+              t.el.style.bottom = '0px';
+              t.el.style.top = 'auto';
+              t.el.style.transformOrigin = 'bottom center';
+              t.el.style.transform = `translate3d(0, ${-shift}px, 0) scale(${scale})`;
+            }
+          } else {
+            t.el.style.opacity = '1';
+            if (topAnchor) {
+              t.el.style.top = '0px';
+              t.el.style.bottom = 'auto';
+              t.el.style.transformOrigin = 'top center';
+              t.el.style.transform = `translate3d(0, ${offsetY}px, 0) scale(1)`;
+            } else {
+              t.el.style.bottom = '0px';
+              t.el.style.top = 'auto';
+              t.el.style.transformOrigin = 'bottom center';
+              t.el.style.transform = `translate3d(0, ${-offsetY}px, 0) scale(1)`;
+            }
+            offsetY += h + TOAST_GAP;
+          }
+        });
+
+        let listHeight = 0;
+        if (visible.length === 0) {
+          listHeight = 0;
+        } else if (useDeck) {
+          listHeight = frontHeight + (visible.length - 1) * 12;
+        } else {
+          listHeight = Math.max(0, offsetY - TOAST_GAP);
+        }
+        toastList.style.height = `${listHeight}px`;
+
+        if (visible.length === 0) {
+          window.ctfToastAPI.resizeToastRegion(0);
+        } else {
+          const clearBarHeight = active.length >= 2 ? (clearBar.offsetHeight || 28) + 10 : 0;
+          window.ctfToastAPI.resizeToastRegion(listHeight + clearBarHeight + 24);
+        }
+      }
+
+      function ensureTimerLoop() {
+        if (rafId) return;
+        lastTick = performance.now();
+
+        const tick = (now) => {
+          const dt = now - lastTick;
+          lastTick = now;
+
+          const active = toasts.filter((t) => !t.leaving);
+          if (active.length === 0) {
+            rafId = null;
+            return;
+          }
+
+          const expired = [];
+          active.forEach((t, idx) => {
+            const fill = t.el.querySelector('.timer-fill');
+            if (!fill) return;
+            if (t.duration <= 0) {
+              fill.style.transform = 'scaleX(1)';
+              return;
+            }
+            if (t.copiedDeadline !== null) {
+              t.remaining = Math.max(0, t.copiedDeadline - now);
+            } else {
+              if (isRegionHovered || idx >= MAX_VISIBLE) return;
+              t.remaining = Math.max(0, t.remaining - dt);
+            }
+            fill.style.transform = `scaleX(${t.remaining / t.duration})`;
+            if (t.remaining <= 0) expired.push(t.id);
+          });
+
+          expired.forEach((id) => dismissToast(id));
+          rafId = requestAnimationFrame(tick);
+        };
+
+        rafId = requestAnimationFrame(tick);
+      }
+
+      function applySettings(newSettings) {
+        settings = { ...settings, ...newSettings };
+        toastRegion.classList.remove('pos-top-left', 'pos-top-right', 'pos-bottom-left', 'pos-bottom-right');
+        toastRegion.classList.add(settings.pos);
+        layoutToasts();
+      }
+
+      btnClearAllPill.addEventListener('click', clearAllToasts);
+
+      window.ctfToastAPI.onToastShow(showFlagToast);
+      window.ctfToastAPI.onToastClearAll(clearAllToasts);
+      window.ctfToastAPI.onSettingsSync(applySettings);
+      window.ctfToastAPI.onCopiedSync(({ historyId, flag }) => {
+        toasts.forEach((t) => {
+          const matches = historyId ? t.historyId === historyId : flag && t.flag === flag;
+          if (!matches || t.leaving) return;
+          t.copiedFlag = true;
+          t.duration = settings.copiedDuration;
+          t.remaining = t.duration;
+          t.copiedDeadline = t.duration > 0 ? performance.now() + t.duration : null;
+          renderCopiedFlag(t, true);
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

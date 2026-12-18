@@ -1,0 +1,26 @@
+# Dependencies and build output
+node_modules/
+/dist/
+/out/
+/coverage/
+
+# Local logs and temporary files
+*.log
+*.tmp
+.env
+.env.*
+!.env.example
+
+# Electron runtime data and flag queues
+/data/
+ctf-toast-settings*.json
+ctf-toast-history.json
+ctf-toast-flags.jsonl
+inbox/
+processed/
+rejected/
+
+# Desktop metadata
+Thumbs.db
+Desktop.ini
+.DS_Store

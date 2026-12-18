@@ -1,0 +1,21 @@
+{
+  "name": "ctf-flag-alert",
+  "productName": "CTF Flag Alert",
+  "version": "1.0.0",
+  "description": "CTF flag alerts for the Windows desktop",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "keywords": [
+    "electron",
+    "ctf",
+    "toast",
+    "overlay",
+    "desktop"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^38.8.6"
+  }
+}
