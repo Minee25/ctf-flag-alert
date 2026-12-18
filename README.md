@@ -1,8 +1,21 @@
 # CTF Flag Alert
 
-แอป Electron สำหรับ Windows ที่แสดง Flag เป็นการแจ้งเตือนลอยบนเดสก์ท็อป คัดลอก Flag ได้จาก Toast หรือจากเมนูประวัติ สคริปต์ PowerShell ส่งข้อความผ่านคิว JSON บนเครื่องเดียวกันโดยไม่ต้องเปิดพอร์ต
+แอป Electron สำหรับ Windows ที่แสดง Flag เป็นการแจ้งเตือนลอยบนเดสก์ท็อป คัดลอก Flag ได้จาก Toast หรือจากเมนูประวัติ สคริปต์ PowerShell ส่งข้อความผ่านคิว JSON บนเครื่องเดียวกัน
 
-ชื่อรีโพซิทอรี `ctf-flag-alert`
+## ภาพตัวอย่าง
+
+**แถบเมนูแนบขอบบนและประวัติ Flag**
+
+<p align="center">
+  <a href="docs/images/docked-menu.png"><img src="docs/images/docked-menu.png" width="48%" alt="แถบ CTF Flag Alert แนบขอบบนพร้อมจำนวน Flag ที่ยังไม่ได้คัดลอก"></a>
+  <a href="docs/images/flag-history.png"><img src="docs/images/flag-history.png" width="48%" alt="ประวัติ Flag พร้อมตัวกรอง ปุ่มคัดลอก และปุ่มแสดง Toast ซ้ำ"></a>
+</p>
+
+**หน้าตั้งค่าและ Toast แบบเรียงซ้อน**
+
+<p align="center">
+  <a href="docs/images/toast-stack.png"><img src="docs/images/toast-stack.png" width="48%" alt="หน้าตั้งค่า CTF Flag Alert พร้อม Toast สามรายการที่มุมล่างขวา"></a>
+</p>
 
 ## ติดตั้งและเปิดแอป
 
@@ -41,21 +54,6 @@ Send-FlagToast -Category 'General Skills' -Title 'Toast Demo 01' -Flag 'FLAG{ctf
 
 ในแท็บ **ตั้งค่า & ส่ง** สามารถกำหนดเวลาปิดหลังคัดลอก Flag แยกจากเวลาที่ใช้ตอนแสดงครั้งแรกได้ ค่าเริ่มต้นหลังคัดลอกคือ 3 วินาที
 
-## ภาพตัวอย่าง
-
-**แถบเมนูแนบขอบบนและประวัติ Flag**
-
-<p align="center">
-  <a href="docs/images/docked-menu.png"><img src="docs/images/docked-menu.png" width="48%" alt="แถบ CTF Flag Alert แนบขอบบนพร้อมจำนวน Flag ที่ยังไม่ได้คัดลอก"></a>
-  <a href="docs/images/flag-history.png"><img src="docs/images/flag-history.png" width="48%" alt="ประวัติ Flag พร้อมตัวกรอง ปุ่มคัดลอก และปุ่มแสดง Toast ซ้ำ"></a>
-</p>
-
-**หน้าตั้งค่าและ Toast แบบเรียงซ้อน**
-
-<p align="center">
-  <a href="docs/images/toast-stack.png"><img src="docs/images/toast-stack.png" width="48%" alt="หน้าตั้งค่า CTF Flag Alert พร้อม Toast สามรายการที่มุมล่างขวา"></a>
-</p>
-
 ## ตำแหน่งข้อมูลบนเครื่อง
 
 แอปและ `Send-FlagToast` เก็บข้อมูลไว้ในโฟลเดอร์ `data/` ข้าง `main.js` และ `FlagToast.psm1` โฟลเดอร์โปรเจกต์จึงต้องเขียนได้ แอปจะสร้างโฟลเดอร์ให้อัตโนมัติ และ `.gitignore` จะกันข้อมูลใน `data/` ออกจาก Git
@@ -72,5 +70,3 @@ Send-FlagToast -Category 'General Skills' -Title 'Toast Demo 01' -Flag 'FLAG{ctf
 | `ctf-toast-flags.jsonl` | Log แบบต่อท้ายของ Flag จริงที่ส่งเข้าแอป การล้างประวัติในเมนูจะเก็บไฟล์นี้ไว้ |
 | `electron-profile/` | โปรไฟล์และแคชของ Electron สำหรับโปรเจกต์นี้ |
 | `diagnostics/` | ข้อความวินิจฉัยเก่าจาก `stdout.log` และ `stderr.log` หากมี |
-
-ก่อนนำโค้ดขึ้น Git ให้ตรวจว่าไม่มี Flag จริงหรือสำเนาข้อมูลจากโฟลเดอร์นี้ติดไปด้วย
