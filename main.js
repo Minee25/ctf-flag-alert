@@ -65,11 +65,29 @@ function copyLegacyFile(source, destination) {
   }
 }
 
+function copyLegacyToastSettings() {
+  if (fs.existsSync(SETTINGS_FILE)) return;
+
+  const source = path.join(LEGACY_DATA_DIR, path.basename(SETTINGS_FILE));
+  let saved;
+  try {
+    saved = JSON.parse(fs.readFileSync(source, 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT' || error instanceof SyntaxError) return;
+    throw error;
+  }
+  if (!saved || typeof saved !== 'object') return;
+
+  const { mode, pos, duration, copiedDuration } = saved;
+  fs.writeFileSync(SETTINGS_FILE, JSON.stringify({ mode, pos, duration, copiedDuration }, null, 2), 'utf8');
+}
+
 function prepareDataDirectory() {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   if (fs.existsSync(MIGRATION_MARKER)) return;
 
-  for (const destination of [SETTINGS_FILE, HISTORY_FILE, FLAG_LOG_FILE]) {
+  copyLegacyToastSettings();
+  for (const destination of [HISTORY_FILE, FLAG_LOG_FILE]) {
     copyLegacyFile(path.join(LEGACY_DATA_DIR, path.basename(destination)), destination);
   }
   for (const destination of [PROCESSED_DIR, REJECTED_DIR, INBOX_DIR]) {
@@ -93,7 +111,13 @@ function loadSettings() {
         const legacyEdge = dockedTop === false ? null : DEFAULT_SETTINGS.dockEdge;
         const savedEdge = Object.hasOwn(saved, 'dockEdge') ? saved.dockEdge : legacyEdge;
         const dockEdge = DOCK_EDGES.includes(savedEdge) ? savedEdge : null;
-        settings = { ...DEFAULT_SETTINGS, ...saved, dockEdge, hiddenToTray: false };
+        settings = {
+          ...DEFAULT_SETTINGS,
+          ...saved,
+          dockEdge,
+          collapsed: DEFAULT_SETTINGS.collapsed,
+          hiddenToTray: false
+        };
       }
     }
   } catch (_) {}
