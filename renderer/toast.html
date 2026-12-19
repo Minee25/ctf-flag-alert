@@ -125,6 +125,14 @@
       background: linear-gradient(180deg, #0f2031 0%, #091522 100%);
     }
 
+    .ctf-toast.is-duplicate {
+      border: 2px solid #fb923c;
+    }
+
+    .ctf-toast.is-duplicate .timer-fill {
+      background: linear-gradient(90deg, #fbbf24, #fb923c);
+    }
+
     .ctf-toast.is-entering {
       opacity: 0 !important;
       transform: translate3d(0, var(--enter-y, 20px), 0) scale(0.95) !important;
@@ -154,6 +162,7 @@
 
     .copied-status-pill {
       display: none;
+      flex-shrink: 0;
       align-items: center;
       gap: 4px;
       padding: 3px 9px;
@@ -171,7 +180,19 @@
       display: inline-flex;
     }
 
+    .duplicate-status-pill {
+      flex-shrink: 0;
+      padding: 3px 8px;
+      border: 1px solid rgba(251, 146, 60, 0.75);
+      border-radius: 999px;
+      background: rgba(251, 146, 60, 0.2);
+      color: #fed7aa;
+      font: 700 11px var(--font-ui);
+      white-space: nowrap;
+    }
+
     .cat-pill {
+      min-width: 0;
       display: inline-flex;
       align-items: center;
       gap: 7px;
@@ -183,6 +204,12 @@
       background: var(--pill-bg);
       border: 1px solid var(--pill-border);
       color: var(--pill-text);
+    }
+
+    .cat-pill > span:last-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .cat-dot {
@@ -411,7 +438,7 @@
 
       function createToastElement(toast) {
         const el = document.createElement('div');
-        el.className = 'ctf-toast is-entering';
+        el.className = `ctf-toast is-entering${toast.duplicate ? ' is-duplicate' : ''}`;
         applyToastCategory(el, toast.category);
         el.style.setProperty('--enter-y', isTopAnchor() ? '-18px' : '18px');
         el.style.setProperty('--leave-x', settings.pos.includes('left') ? '-28px' : '28px');
@@ -434,7 +461,14 @@
         copiedStatusPill.className = 'copied-status-pill';
         copiedStatusPill.innerHTML = `${ICON_CHECK}<span>Copy แล้ว</span>`;
 
-        topLeft.append(catPill, copiedStatusPill);
+        topLeft.append(catPill);
+        if (toast.duplicate) {
+          const duplicateStatus = document.createElement('span');
+          duplicateStatus.className = 'duplicate-status-pill';
+          duplicateStatus.textContent = 'Flag ซ้ำ';
+          topLeft.append(duplicateStatus);
+        }
+        topLeft.append(copiedStatusPill);
 
         const closeBtn = document.createElement('button');
         closeBtn.type = 'button';
@@ -517,7 +551,7 @@
         }
       }
 
-      function showFlagToast({ historyId = null, category = 'General Skills', title, flag, duration, copiedFlag = false }) {
+      function showFlagToast({ historyId = null, category = 'General Skills', title, flag, duration, copiedFlag = false, duplicate = false }) {
         const effectiveDuration = typeof duration === 'number' ? duration : settings.duration;
         const toast = {
           id: nextId++,
@@ -526,6 +560,7 @@
           title,
           flag,
           copiedFlag: Boolean(copiedFlag),
+          duplicate,
           duration: effectiveDuration,
           remaining: effectiveDuration,
           copiedDeadline: null,

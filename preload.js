@@ -2,6 +2,10 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('ctfToastAPI', {
   getInitialState: () => ipcRenderer.invoke('state:get'),
+  setToastApiEnabled: (enabled) => ipcRenderer.invoke('api:set-enabled', enabled),
+  setToastApiPort: (port) => ipcRenderer.invoke('api:set-port', port),
+  previewToastApiExample: (address) => ipcRenderer.invoke('api:preview-example', address),
+  copyToastApiExample: (address) => ipcRenderer.invoke('api:copy-example', address),
   sendToast: (payload) => ipcRenderer.send('toast:send', payload),
   clearAllToasts: () => ipcRenderer.send('toast:clear'),
   updateSettings: (partial) => ipcRenderer.send('settings:update', partial),

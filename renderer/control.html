@@ -385,7 +385,7 @@
     /* Top Tabs */
     .tab-bar {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 4px;
       padding: 8px 12px 0;
       flex-shrink: 0;
@@ -633,12 +633,6 @@
       color: #e2e8f0;
     }
 
-    .chip-toggle.copied {
-      background: rgba(52, 211, 153, 0.2);
-      border-color: rgba(52, 211, 153, 0.5);
-      color: #6ef7c0;
-    }
-
     .command-card {
       padding: 8px 10px;
       border-radius: 10px;
@@ -654,6 +648,32 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+    }
+
+    .api-status {
+      margin: 0;
+      color: #a7bdd5;
+      font-size: 11px;
+    }
+
+    .api-example {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px;
+      border: 1px solid rgba(118, 162, 212, 0.16);
+      border-radius: 9px;
+      background: rgba(6, 11, 20, 0.55);
+    }
+
+    .api-port-form {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 5px;
+    }
+
+    .api-port-form label {
+      grid-column: 1 / -1;
     }
 
     .command-title {
@@ -765,6 +785,14 @@
       background: linear-gradient(180deg, #0f2031, #091522);
     }
 
+    .h-card.is-duplicate {
+      border: 2px solid #fb923c;
+    }
+
+    .h-card.is-duplicate::after {
+      background: linear-gradient(90deg, #fbbf24, #fb923c);
+    }
+
     .h-top {
       display: flex;
       align-items: center;
@@ -822,6 +850,19 @@
       background: rgba(251, 191, 36, 0.14);
       border: 1px solid rgba(251, 191, 36, 0.38);
       color: #fcd34d;
+    }
+
+    .h-status.duplicate {
+      background: rgba(251, 146, 60, 0.2);
+      border: 1px solid rgba(251, 146, 60, 0.75);
+      color: #fed7aa;
+    }
+
+    .h-badges {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
     }
 
     .h-title-row {
@@ -992,7 +1033,8 @@
             <span>ประวัติ (<span id="historyCountText">0</span>)</span>
             <span id="uncopiedTabBadge" class="tab-badge">0</span>
           </button>
-          <button id="tabControlBtn" type="button" class="tab-btn">ตั้งค่า &amp; ส่ง</button>
+          <button id="tabSendBtn" type="button" class="tab-btn">ส่ง Flag</button>
+          <button id="tabControlBtn" type="button" class="tab-btn">ตั้งค่า</button>
         </div>
 
         <!-- History Tab (Default First Page) -->
@@ -1016,36 +1058,6 @@
         <!-- Control Tab -->
         <div id="panelControl" class="tab-panel">
           <div class="menu-body">
-            <div class="menu-section">
-              <span class="sec-label">สร้าง Alert บน Desktop</span>
-              <div class="action-row">
-                <button id="btnAddSample" type="button" class="m-btn m-btn-primary">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                  ส่ง Toast ตัวอย่าง
-                </button>
-                <button id="btnAddBurst" type="button" class="m-btn m-btn-secondary" style="padding: 8px 11px;">+ 3 อัน</button>
-              </div>
-
-              <button id="btnToggleCustom" type="button" class="accordion-toggle" aria-expanded="false">
-                <span>กำหนดข้อความเอง</span>
-                <span id="customArrow">▾</span>
-              </button>
-
-              <div id="customForm" class="custom-form">
-                <select id="inCategory" class="f-select" aria-label="หมวดหมู่">
-                  <option value="General Skills">General Skills</option>
-                  <option value="Web Exploitation">Web Exploitation</option>
-                  <option value="Cryptography">Cryptography</option>
-                  <option value="Binary Exploitation">Binary Exploitation</option>
-                  <option value="Forensics">Forensics</option>
-                  <option value="Reverse Engineering">Reverse Engineering</option>
-                </select>
-                <input id="inTitle" type="text" class="f-input" placeholder="ชื่อโจทย์" />
-                <input id="inFlag" type="text" class="f-input mono" placeholder="FLAG{ctf_toast_demo_01}" aria-label="Flag" required />
-                <button id="btnShowCustom" type="button" class="m-btn m-btn-primary" style="width: 100%;">แสดง Toast</button>
-              </div>
-            </div>
-
             <div class="menu-section">
               <span class="sec-label">รูปแบบหลายอัน</span>
               <div class="seg-bar seg-2" id="segMode">
@@ -1090,20 +1102,66 @@
               </button>
             </div>
 
-            <div class="command-card">
-              <div class="command-card-header">
-                <span class="command-title">ส่ง Flag จาก PowerShell</span>
-                <button id="btnCopyCommand" type="button" class="chip-toggle" title="คัดลอกตัวอย่างพร้อม Import-Module" disabled>
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                  <span id="copyCommandLabel" aria-live="polite">คัดลอก</span>
-                </button>
-              </div>
-              <code id="commandExample" class="command-example"></code>
-            </div>
-
             <button id="btnQuitApp" type="button" class="history-clear-btn" style="width: 100%; padding: 8px 10px; font-size: 11.5px;">
               ออกจากโปรแกรมถาวร
             </button>
+          </div>
+        </div>
+
+        <div id="panelSend" class="tab-panel">
+          <div class="menu-body">
+            <div class="menu-section">
+              <span class="sec-label">สร้าง Alert บน Desktop</span>
+              <div class="action-row">
+                <button id="btnAddSample" type="button" class="m-btn m-btn-primary">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                  ส่ง Toast ตัวอย่าง
+                </button>
+                <button id="btnAddBurst" type="button" class="m-btn m-btn-secondary" style="padding: 8px 11px;">+ 3 อัน</button>
+              </div>
+
+              <button id="btnToggleCustom" type="button" class="accordion-toggle" aria-expanded="false">
+                <span>กำหนดข้อความเอง</span>
+                <span id="customArrow">▾</span>
+              </button>
+
+              <div id="customForm" class="custom-form">
+                <select id="inCategory" class="f-select" aria-label="หมวดหมู่">
+                  <option value="General Skills">General Skills</option>
+                  <option value="Web Exploitation">Web Exploitation</option>
+                  <option value="Cryptography">Cryptography</option>
+                  <option value="Binary Exploitation">Binary Exploitation</option>
+                  <option value="Forensics">Forensics</option>
+                  <option value="Reverse Engineering">Reverse Engineering</option>
+                </select>
+                <input id="inTitle" type="text" class="f-input" placeholder="ชื่อโจทย์" />
+                <input id="inFlag" type="text" class="f-input mono" placeholder="FLAG{ctf_toast_demo_01}" aria-label="Flag" required />
+                <button id="btnShowCustom" type="button" class="m-btn m-btn-primary" style="width: 100%;">แสดง Toast</button>
+              </div>
+            </div>
+
+            <div class="command-card">
+              <div class="command-card-header">
+                <span class="command-title">รับ Flag ผ่าน HTTP API</span>
+                <button id="btnToggleApi" type="button" class="chip-toggle" aria-pressed="false" disabled>เปิด API</button>
+              </div>
+              <p id="apiStatus" class="api-status" role="status">API ปิดอยู่</p>
+              <form id="apiPortForm" class="api-port-form">
+                <label for="apiPort" class="command-title">พอร์ต HTTP</label>
+                <input id="apiPort" class="f-input" type="number" min="1" max="65535" step="1" required disabled>
+                <button id="btnSaveApiPort" type="submit" class="chip-toggle" disabled>บันทึกพอร์ต</button>
+              </form>
+              <label for="apiAddress" class="command-title">ที่อยู่เครื่องรับ</label>
+              <select id="apiAddress" class="f-select" disabled></select>
+              <code id="apiEndpoint" class="command-example"></code>
+              <div class="api-example">
+                <div class="command-card-header">
+                  <span class="command-title">ส่ง Flag ด้วย curl</span>
+                  <button id="btnCopyApi" type="button" class="chip-toggle" title="คัดลอกคำสั่ง curl พร้อมโทเค็น" disabled>คัดลอก</button>
+                </div>
+                <code id="apiCommandPreview" class="command-example"></code>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -1121,12 +1179,10 @@
           flag: `FLAG{ctf_toast_demo_${number}}`
         };
       });
-      const COMMAND_EXAMPLE = "Send-FlagToast -Category 'General Skills' -Title 'Toast Demo 01' -Flag 'FLAG{ctf_toast_demo_01}'";
       const HISTORY_COPY_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
       const HISTORY_CHECK_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
 
       let poolIndex = 0;
-      let copyFeedbackTimer = null;
       let historyItems = [];
       let historyFilter = 'all';
       let searchQuery = '';
@@ -1140,9 +1196,6 @@
       const menuHeader = document.getElementById('menuHeader');
 
       const btnClearMenu = document.getElementById('btnClearMenu');
-      const btnCopyCommand = document.getElementById('btnCopyCommand');
-      const copyCommandLabel = document.getElementById('copyCommandLabel');
-      const commandExample = document.getElementById('commandExample');
       const btnToggleCustom = document.getElementById('btnToggleCustom');
       const customForm = document.getElementById('customForm');
       const customArrow = document.getElementById('customArrow');
@@ -1151,6 +1204,24 @@
       const tabHistoryBtn = document.getElementById('tabHistoryBtn');
       const panelControl = document.getElementById('panelControl');
       const panelHistory = document.getElementById('panelHistory');
+      const tabSendBtn = document.getElementById('tabSendBtn');
+      const panelSend = document.getElementById('panelSend');
+      const tabs = {
+        history: [tabHistoryBtn, panelHistory],
+        control: [tabControlBtn, panelControl],
+        send: [tabSendBtn, panelSend]
+      };
+      const btnToggleApi = document.getElementById('btnToggleApi');
+      const btnCopyApi = document.getElementById('btnCopyApi');
+      const apiAddress = document.getElementById('apiAddress');
+      const apiEndpoint = document.getElementById('apiEndpoint');
+      const apiCommandPreview = document.getElementById('apiCommandPreview');
+      const apiStatus = document.getElementById('apiStatus');
+      const apiPortForm = document.getElementById('apiPortForm');
+      const apiPort = document.getElementById('apiPort');
+      const btnSaveApiPort = document.getElementById('btnSaveApiPort');
+      let apiState;
+      let previewRevision = 0;
       const historyCountText = document.getElementById('historyCountText');
       const uncopiedTabBadge = document.getElementById('uncopiedTabBadge');
       const historyList = document.getElementById('historyList');
@@ -1210,15 +1281,85 @@
       });
 
       function switchTab(name) {
-        const isHistory = name === 'history';
-        tabControlBtn.classList.toggle('active', !isHistory);
-        tabHistoryBtn.classList.toggle('active', isHistory);
-        panelControl.classList.toggle('active', !isHistory);
-        panelHistory.classList.toggle('active', isHistory);
+        const selected = Object.hasOwn(tabs, name) ? name : 'history';
+        for (const [key, [button, pane]] of Object.entries(tabs)) {
+          button.classList.toggle('active', key === selected);
+          pane.classList.toggle('active', key === selected);
+        }
       }
 
-      tabControlBtn.addEventListener('click', () => switchTab('control'));
-      tabHistoryBtn.addEventListener('click', () => switchTab('history'));
+      for (const [name, [button]] of Object.entries(tabs)) {
+        button.addEventListener('click', () => switchTab(name));
+      }
+
+      function updateApiEndpoint() {
+        apiEndpoint.textContent = `POST http://${apiAddress.value}:${apiState.port}/toast`;
+        apiAddress.title = apiAddress.selectedOptions[0].textContent;
+        apiStatus.textContent = apiState.error || (!apiState.enabled
+          ? 'API ปิดอยู่ เปิดเมื่อต้องการรับจาก LAN หรือ VPN ส่วนตัว'
+          : apiAddress.value === '127.0.0.1' ? 'API เปิดอยู่ · ที่อยู่นี้ใช้ได้บนเครื่องนี้เท่านั้น' : 'API เปิดอยู่ · ใช้บน LAN หรือ VPN ส่วนตัว');
+        refreshApiPreview();
+      }
+
+      async function refreshApiPreview() {
+        if (!apiAddress.value) return;
+        const revision = ++previewRevision;
+        try {
+          const command = await window.ctfToastAPI.previewToastApiExample(apiAddress.value);
+          if (revision === previewRevision) apiCommandPreview.textContent = command;
+        } catch (_) {
+          if (revision === previewRevision) apiCommandPreview.textContent = 'โหลดคำสั่งตัวอย่างไม่ได้';
+        }
+      }
+
+      function syncApiUI(state) {
+        if (!state) return;
+        apiState = state;
+        const selected = apiAddress.value;
+        apiAddress.replaceChildren(...state.addresses.map(({ address, adapter }) =>
+          new Option(`${address} (${adapter})`, address)));
+        apiAddress.value = state.addresses.some((item) => item.address === selected) ? selected : '127.0.0.1';
+        btnToggleApi.textContent = state.autoStart ? 'ปิด API' : 'เปิด API';
+        btnToggleApi.setAttribute('aria-pressed', String(state.autoStart));
+        btnToggleApi.disabled = false;
+        btnCopyApi.disabled = !state.enabled;
+        apiAddress.disabled = !state.enabled;
+        apiPort.value = state.port;
+        apiPort.disabled = false;
+        btnSaveApiPort.disabled = false;
+        updateApiEndpoint();
+      }
+
+      async function updateApiSettings(change) {
+        btnToggleApi.disabled = true;
+        btnCopyApi.disabled = true;
+        btnSaveApiPort.disabled = true;
+        apiPort.disabled = true;
+        try {
+          syncApiUI(await change());
+        } catch (_) {
+          syncApiUI({ ...apiState, error: 'เปลี่ยนสถานะ API ไม่สำเร็จ' });
+        }
+      }
+
+      apiAddress.addEventListener('change', updateApiEndpoint);
+      btnToggleApi.addEventListener('click', () => {
+        updateApiSettings(() => window.ctfToastAPI.setToastApiEnabled(!apiState.autoStart));
+      });
+      apiPortForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const port = apiPort.valueAsNumber;
+        updateApiSettings(() => window.ctfToastAPI.setToastApiPort(port));
+      });
+      btnCopyApi.addEventListener('click', async () => {
+        try {
+          const copied = await window.ctfToastAPI.copyToastApiExample(apiAddress.value);
+          if (!copied) throw new Error('API example unavailable');
+          apiStatus.textContent = 'คัดลอกแล้ว วางใน PowerShell หรือ Command Prompt';
+        } catch (_) {
+          apiStatus.textContent = 'คัดลอกคำสั่ง POST ไม่สำเร็จ';
+        }
+      });
 
       function formatTime(ms) {
         if (!ms) return '';
@@ -1269,6 +1410,7 @@
         filtered.forEach((item) => {
           const card = document.createElement('div');
           card.className = `h-card${item.copiedFlag ? ' is-copied' : ''}`;
+          card.classList.toggle('is-duplicate', Boolean(item.duplicate));
           applyToastCategory(card, item.category);
 
           const top = document.createElement('div');
@@ -1285,7 +1427,16 @@
           status.className = `h-status ${item.copiedFlag ? 'copied' : 'pending'}`;
           status.textContent = item.copiedFlag ? '✓ Copy แล้ว' : 'ยังไม่ Copy';
 
-          top.append(cat, status);
+          const badges = document.createElement('div');
+          badges.className = 'h-badges';
+          if (item.duplicate) {
+            const duplicateStatus = document.createElement('span');
+            duplicateStatus.className = 'h-status duplicate';
+            duplicateStatus.textContent = 'Flag ซ้ำ';
+            badges.append(duplicateStatus);
+          }
+          badges.append(status);
+          top.append(cat, badges);
 
           const titleRow = document.createElement('div');
           titleRow.className = 'h-title-row';
@@ -1381,6 +1532,7 @@
         document.querySelectorAll('#segCopiedDuration button').forEach((b) => b.classList.toggle('active', Number(b.dataset.ms) === settings.copiedDuration));
         setCollapsed(Boolean(settings.collapsed));
         setDockEdge(settings.dockEdge);
+        refreshApiPreview();
       }
 
       function syncCountUI(count) {
@@ -1390,15 +1542,11 @@
       window.ctfToastAPI.getInitialState().then((data) => {
         if (!data) return;
         syncSettingsUI(data.settings);
+        syncApiUI(data.toastApi);
         syncCountUI(data.activeCount || 0);
         if (Array.isArray(data.history)) {
           historyItems = data.history;
           renderHistory();
-        }
-        if (data.commandModulePath) {
-          const quotedPath = data.commandModulePath.replaceAll("'", "''");
-          commandExample.textContent = `Import-Module '${quotedPath}' -Force\n${COMMAND_EXAMPLE}`;
-          btnCopyCommand.disabled = false;
         }
       });
 
@@ -1491,22 +1639,6 @@
 
       btnClearMenu.addEventListener('click', () => {
         window.ctfToastAPI.clearAllToasts();
-      });
-
-      btnCopyCommand.addEventListener('click', async () => {
-        clearTimeout(copyFeedbackTimer);
-        try {
-          await window.ctfToastAPI.copyText(commandExample.textContent);
-          btnCopyCommand.classList.add('copied');
-          copyCommandLabel.textContent = 'คัดลอกแล้ว';
-        } catch (_) {
-          btnCopyCommand.classList.remove('copied');
-          copyCommandLabel.textContent = 'คัดลอกไม่สำเร็จ';
-        }
-        copyFeedbackTimer = setTimeout(() => {
-          btnCopyCommand.classList.remove('copied');
-          copyCommandLabel.textContent = 'คัดลอก';
-        }, 1600);
       });
 
       historySearch.addEventListener('input', (e) => {

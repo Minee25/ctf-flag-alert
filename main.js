@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const zlib = require('zlib');
 const { productName: APP_NAME } = require('./package.json');
+const { PORT: TOAST_API_PORT, createToastApi, getToastApiAddresses } = require('./toast-api.js');
 
 app.setName(APP_NAME);
 const DATA_DIR = path.join(__dirname, 'data');
@@ -33,6 +34,8 @@ const DEFAULT_SETTINGS = {
   pos: 'pos-bottom-right',
   duration: 0,
   copiedDuration: 3000,
+  apiEnabled: true,
+  apiPort: TOAST_API_PORT,
   collapsed: true,
   hiddenToTray: false,
   dockEdge: 'top',
@@ -42,6 +45,8 @@ const DEFAULT_SETTINGS = {
 
 let settings = { ...DEFAULT_SETTINGS };
 let history = [];
+const loggedFlags = new Map();
+const handledInboxFiles = new Set();
 let toastWindow = null;
 let toastRendererReady = false;
 const pendingToasts = [];
@@ -52,6 +57,9 @@ let lastInboxError = null;
 let isQuitting = false;
 let isConfirmingQuit = false;
 let isConfirmingRemoval = false;
+let toastApi = null;
+let changingToastApi = false;
+let toastApiError = '';
 let activeToastCount = 0;
 let historySeq = 1;
 let menuResizeTimer = null;
@@ -82,6 +90,8 @@ function loadSettings() {
           ...DEFAULT_SETTINGS,
           ...saved,
           dockEdge,
+          apiEnabled: typeof saved.apiEnabled === 'boolean' ? saved.apiEnabled : DEFAULT_SETTINGS.apiEnabled,
+          apiPort: isValidApiPort(saved.apiPort) ? saved.apiPort : DEFAULT_SETTINGS.apiPort,
           collapsed: DEFAULT_SETTINGS.collapsed,
           hiddenToTray: false
         };
@@ -102,6 +112,12 @@ function loadHistory() {
       const parsed = JSON.parse(fs.readFileSync(HISTORY_FILE, 'utf8'));
       if (Array.isArray(parsed)) {
         history = parsed.slice(0, MAX_HISTORY);
+        const earlierFlags = new Set();
+        for (const item of [...history].reverse()) {
+          const key = flagKey(item);
+          if (earlierFlags.has(key)) item.duplicate = true;
+          earlierFlags.add(key);
+        }
       }
     }
   } catch (_) {}
@@ -111,6 +127,31 @@ function saveHistory() {
   try {
     fs.writeFileSync(HISTORY_FILE, JSON.stringify(history.slice(0, MAX_HISTORY), null, 2), 'utf8');
   } catch (_) {}
+}
+
+function flagKey({ category, title, flag }) {
+  return JSON.stringify([String(category).trim().toLowerCase(), String(title).trim().toLowerCase(), flag]);
+}
+
+function loadLoggedFlags() {
+  let contents;
+  try {
+    contents = fs.readFileSync(FLAG_LOG_FILE, 'utf8');
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.error('Could not read the flag log:', error.message);
+    return;
+  }
+  for (const line of contents.split('\n')) {
+    if (!line.trim()) continue;
+    try {
+      const record = JSON.parse(line);
+      if (typeof record?.flag === 'string' && typeof record.title === 'string' && typeof record.category === 'string') {
+        loggedFlags.set(flagKey(record), record);
+      }
+    } catch (_) {
+      // A partial log entry does not prevent reading valid entries.
+    }
+  }
 }
 
 function getUncopiedCount() {
@@ -594,8 +635,8 @@ function createTray() {
         click: () => (menuIsOpen ? collapseMenu() : expandMenu('history'))
       },
       {
-        label: 'เปิดหน้าควบคุม Toast',
-        click: () => expandMenu('control')
+        label: 'เปิดหน้าส่ง Flag',
+        click: () => expandMenu('send')
       },
       {
         label: 'แสดงแถบเล็ก',
@@ -672,9 +713,19 @@ function sendToastToOverlay(payload, queueId) {
   const flag = String(payload?.flag || 'FLAG{ctf_toast_demo_01}');
 
   let entry = null;
+  let duplicate = false;
+  const key = flagKey({ category, title, flag });
   if (payload?.historyId) {
     entry = history.find((item) => item.id === payload.historyId);
     if (!entry) return;
+  } else {
+    entry = history.find((item) => flagKey(item) === key);
+    if (entry && !entry.duplicate) {
+      entry.duplicate = true;
+      saveHistory();
+    }
+    entry ||= loggedFlags.get(key);
+    duplicate = Boolean(entry);
   }
 
   if (!entry) {
@@ -691,6 +742,7 @@ function sendToastToOverlay(payload, queueId) {
     if (flag.trim() && !DEMO_FLAG_PATTERN.test(flag)) {
       const record = { id: entry.id, timestamp: new Date(createdAt).toISOString(), category, title, flag };
       fs.appendFileSync(FLAG_LOG_FILE, JSON.stringify(record) + '\n', 'utf8');
+      loggedFlags.set(key, record);
     }
     history.unshift(entry);
     if (history.length > MAX_HISTORY) {
@@ -704,7 +756,8 @@ function sendToastToOverlay(payload, queueId) {
     category: entry.category,
     title: entry.title,
     flag: entry.flag,
-    copiedFlag: Boolean(entry.copiedFlag)
+    copiedFlag: Boolean(entry.copiedFlag),
+    duplicate
   };
   if (typeof payload?.duration === 'number' && Number.isFinite(payload.duration)) {
     cleanPayload.duration = payload.duration;
@@ -824,12 +877,14 @@ function readInbox() {
     fs.mkdirSync(destination, { recursive: true });
     if (valid) {
       const id = `inbox_${name}`;
-      if (!history.some((entry) => entry.id === id)) {
+      if (!handledInboxFiles.has(name) && !history.some((entry) => entry.id === id)) {
         const { category, title, flag, duration } = payload;
         sendToastToOverlay({ category, title, flag, duration }, id);
+        handledInboxFiles.add(name);
       }
     }
     fs.renameSync(file, path.join(destination, name));
+    handledInboxFiles.delete(name);
     lastInboxError = null;
   } catch (error) {
     if (error.message !== lastInboxError) {
@@ -839,14 +894,115 @@ function readInbox() {
   }
 }
 
+function isValidApiPort(port) {
+  return Number.isInteger(port) && port >= 1 && port <= 65535;
+}
+
+function toastApiState(error = toastApiError) {
+  return {
+    enabled: Boolean(toastApi),
+    autoStart: settings.apiEnabled,
+    addresses: getToastApiAddresses(),
+    port: settings.apiPort,
+    error
+  };
+}
+
+async function stopToastApi(api = toastApi) {
+  if (!api) return;
+  if (api === toastApi) toastApi = null;
+  const { server } = api;
+  await new Promise((resolve) => {
+    server.close(resolve);
+    server.closeAllConnections();
+  });
+}
+
+async function configureToastApi(enabled, port) {
+  if (!isValidApiPort(port)) return toastApiState('พอร์ตต้องเป็นจำนวนเต็มระหว่าง 1 ถึง 65535');
+  if (changingToastApi || isQuitting) return toastApiState();
+  changingToastApi = true;
+  try {
+    if (!enabled) {
+      await stopToastApi();
+    } else if (toastApi?.port !== port) {
+      const api = createToastApi(DATA_DIR, INBOX_DIR);
+      await new Promise((resolve, reject) => {
+        api.server.once('error', reject);
+        api.server.listen(port, '0.0.0.0', () => {
+          api.server.removeListener('error', reject);
+          api.server.on('error', (error) => console.error('Toast API:', error.code || 'unknown error'));
+          resolve();
+        });
+      });
+      if (isQuitting) {
+        await stopToastApi(api);
+        return toastApiState();
+      }
+      const previous = toastApi;
+      toastApi = { ...api, port };
+      if (previous) await stopToastApi(previous);
+    }
+    if (settings.apiEnabled !== enabled || settings.apiPort !== port) {
+      settings.apiEnabled = enabled;
+      settings.apiPort = port;
+      saveSettings();
+    }
+    toastApiError = '';
+    return toastApiState();
+  } catch (error) {
+    toastApiError = error.code === 'EADDRINUSE' ? `พอร์ต ${port} ถูกใช้งานอยู่` : `เปิด API ที่พอร์ต ${port} ไม่สำเร็จ`;
+    return toastApiState();
+  } finally {
+    changingToastApi = false;
+  }
+}
+
 // IPC Handlers
 ipcMain.handle('state:get', () => ({
   settings,
   history,
   activeCount: activeToastCount,
   uncopiedCount: getUncopiedCount(),
-  commandModulePath: path.join(__dirname, 'FlagToast.psm1')
+  toastApi: toastApiState()
 }));
+
+ipcMain.handle('api:set-enabled', (event, enabled) => {
+  if (event.sender !== menuWindow?.webContents || typeof enabled !== 'boolean') return toastApiState();
+  return configureToastApi(enabled, settings.apiPort);
+});
+
+ipcMain.handle('api:set-port', (event, port) => {
+  if (event.sender !== menuWindow?.webContents) return toastApiState();
+  return configureToastApi(settings.apiEnabled, port);
+});
+
+function buildToastApiExample(address, port, token) {
+  const uri = `http://${address}:${port}/toast`;
+  const duration = Number.isInteger(settings.duration) && settings.duration >= 0 && settings.duration <= 2147483647
+    ? settings.duration : DEFAULT_SETTINGS.duration;
+  return [
+    `curl.exe --silent --show-error --request POST "${uri}"`,
+    `--header "Authorization: Bearer ${token}"`,
+    '--data-urlencode "category=General Skills"',
+    '--data-urlencode "title=Toast Demo 01"',
+    '--data-urlencode "flag=FLAG{ctf_toast_demo_01}"',
+    `--data-urlencode "duration=${duration}"`
+  ].join(' ');
+}
+
+ipcMain.handle('api:preview-example', (event, address) => {
+  if (event.sender !== menuWindow?.webContents) return '';
+  if (!getToastApiAddresses().some((item) => item.address === address)) return '';
+  return buildToastApiExample(address, settings.apiPort, '<TOKEN>');
+});
+
+ipcMain.handle('api:copy-example', (event, address) => {
+  if (event.sender !== menuWindow?.webContents || !toastApi) return false;
+  if (!getToastApiAddresses().some((item) => item.address === address)) return false;
+  clipboard.writeText(buildToastApiExample(address, toastApi.port, toastApi.token));
+  return true;
+});
 
 ipcMain.on('toast:send', (_event, payload) => {
   try {
@@ -929,7 +1085,8 @@ ipcMain.on('history:delete-item', async (_event, historyId) => {
 
 ipcMain.on('settings:update', (_event, partial) => {
   if (!partial || typeof partial !== 'object') return;
-  settings = { ...settings, ...partial };
+  const { apiEnabled, apiPort, ...displaySettings } = partial;
+  settings = { ...settings, ...displaySettings };
   saveSettings();
   if (toastWindow && !toastWindow.isDestroyed()) {
     if (lastToastRegionHeight > 0) {
@@ -1056,12 +1213,14 @@ if (!configureDataDirectory()) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    expandMenu('history');
+    if (menuWindow && !menuWindow.isDestroyed()) expandMenu('history');
   });
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     loadSettings();
     loadHistory();
+    loadLoggedFlags();
+    if (settings.apiEnabled) await configureToastApi(true, settings.apiPort);
     ensureAnchor();
     createToastWindow();
     createMenuWindow();
@@ -1081,6 +1240,7 @@ app.on('before-quit', (e) => {
     return;
   }
   clearInterval(inboxTimer);
+  stopToastApi();
 });
 
 app.on('window-all-closed', () => {
